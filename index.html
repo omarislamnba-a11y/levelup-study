@@ -121,17 +121,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .prize .display{font-size:1.5rem;display:block}
 .pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
-/* Cloud save (GitHub) */
+/* Account (save progress online) */
 .cloud{margin-top:36px;padding:16px;border-radius:16px;background:var(--surface);border:2px solid var(--line)}
 .cloud h2{margin:0 0 4px;font-size:1.2rem}
 .cloud-status{font-weight:700}
 .cloud-status.ok{color:var(--mint)}
 .cloud-status.err{color:var(--coral)}
+.cloud form .field{display:block;width:100%;margin-top:10px}
 .cloud .row{display:flex;gap:8px;margin-top:10px}
-.cloud .btn-sm{flex:none;border:0;border-radius:12px;padding:0 16px;background:var(--ink);color:var(--bg);font-weight:800;min-height:44px}
-.cloud .btn-ghost{background:transparent;color:var(--muted);border:2px solid var(--line)}
-.cloud ol{margin:8px 0 0;padding-left:1.3em;font-size:.95rem}
-.cloud a{color:inherit;font-weight:800}
+.cloud .btn-sm{flex:1;border:0;border-radius:12px;padding:0 16px;background:var(--ink);color:var(--bg);font-weight:800;min-height:46px}
+.cloud .btn-sm:disabled{opacity:.5;cursor:wait}
+.cloud .btn-ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
 .cloud small{display:block;margin-top:8px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){
   .plus,.pop{animation:none}
@@ -210,35 +210,27 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
     </div>
     <button class="btn-main" id="againBtn">Plan a new session</button>
   </section>
-  <!-- CLOUD SAVE (GitHub) -->
+  <!-- ACCOUNT (save progress online) -->
   <section class="cloud" id="cloud">
-    <h2>Save progress online</h2>
-    <p class="cloud-status" id="cloudStatus" aria-live="polite">Progress is saved on this device only.</p>
+    <h2 id="acctTitle">Save your progress</h2>
+    <p class="cloud-status" id="cloudStatus" aria-live="polite">Make an account to keep your points and tasks safe and use them on any device.</p>
 
-    <div id="cloudSetup">
-      <p class="muted">Keep your points and tasks safe in a private GitHub save, and open them on any phone or computer with one link. A parent can set this up once:</p>
-      <ol>
-        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=LevelUp%20Study" target="_blank" rel="noopener">Create a GitHub key</a> (tick only “gist”, set “No expiration”, press Generate).</li>
-        <li>Paste the key below and press Connect.</li>
-      </ol>
+    <form id="acctForm" novalidate>
+      <input class="field" id="acctUser" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="Username" aria-label="Username">
+      <input class="field" id="acctPass" type="password" autocomplete="current-password" maxlength="64" placeholder="Password (at least 6 characters)" aria-label="Password">
       <div class="row">
-        <input class="field" id="ghToken" type="password" autocomplete="off" placeholder="Paste GitHub key (ghp_…)" aria-label="GitHub key">
-        <button class="btn-sm" id="ghConnect">Connect</button>
+        <button class="btn-sm" id="signUpBtn" type="button">Create account</button>
+        <button class="btn-sm btn-ghost" id="signInBtn" type="submit">Sign in</button>
       </div>
-      <small>The key stays on this device. It is never put in the save link.</small>
-    </div>
+      <small>Write your password down somewhere safe. It can't be reset.</small>
+    </form>
 
-    <div id="cloudLinked" hidden>
-      <p class="muted">Open this link on any device to load your progress:</p>
+    <div id="acctIn" hidden>
       <div class="row">
-        <input class="field" id="saveLink" type="text" readonly aria-label="Save link">
-        <button class="btn-sm" id="copyLink">Copy</button>
+        <button class="btn-sm" id="saveNow" type="button">Save now</button>
+        <button class="btn-sm btn-ghost" id="signOutBtn" type="button">Sign out</button>
       </div>
-      <div class="row">
-        <button class="btn-sm" id="saveNow">Save now</button>
-        <button class="btn-sm btn-ghost" id="ghDisconnect">Disconnect this device</button>
-      </div>
-      <small id="cloudNote">Progress saves automatically after every change.</small>
+      <small>Progress saves automatically after every change.</small>
     </div>
   </section>
   <footer class="credit">Created by Omar Islam</footer>
@@ -522,168 +514,159 @@ $("#keepBtn").addEventListener("click", closeConfirm);
 $("#endNowBtn").addEventListener("click", () => { closeConfirm(); finish("quit"); });
 $("#againBtn").addEventListener("click", newPlan);
 
-/* ---------- Cloud save via GitHub Gist ---------- */
-const GH = "https://api.github.com/gists";
-const GH_FILE = "levelup-study-progress.json";
-const CLOUD_KEY = "focusBuddy.cloud";
-let cloud = (() => { try { return JSON.parse(localStorage.getItem(CLOUD_KEY)) || {}; } catch (e) { return {}; } })();
+/* ---------- Accounts: username + password (Firebase, via its web API) ---------- */
+// Fill these two values from the Firebase project (Project settings > General).
+const FIREBASE = { apiKey: "", projectId: "" };
+const ACCT_KEY = "focusBuddy.account";
+const AUTH = "https://identitytoolkit.googleapis.com/v1/accounts:";
+let acct = (() => { try { return JSON.parse(localStorage.getItem(ACCT_KEY)) || null; } catch (e) { return null; } })();
 let cloudTimer = null, cloudBusy = false, cloudAgain = false;
 
-function cloudPersist() { try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud)); } catch (e) {} }
-function gistFromHash() {
-  const m = location.hash.match(/(?:^#|&)save=([0-9a-f]{20,40})/i);
-  return m ? m[1] : null;
-}
-function saveLink() {
-  return location.href.split("#")[0] + "#save=" + cloud.gist;
-}
+function acctPersist() { try { acct ? localStorage.setItem(ACCT_KEY, JSON.stringify(acct)) : localStorage.removeItem(ACCT_KEY); } catch (e) {} }
 function setStatus(text, kind) {
   const el = $("#cloudStatus");
   el.textContent = text;
   el.className = "cloud-status" + (kind ? " " + kind : "");
 }
-function timeAgo(t) {
-  const s = Math.round((Date.now() - t) / 1000);
-  if (s < 10) return "just now";
-  if (s < 60) return s + " seconds ago";
-  if (s < 3600) return Math.round(s / 60) + " min ago";
-  return new Date(t).toLocaleString();
+function nameToEmail(u) { return u.toLowerCase() + "@players.levelup-study.app"; }
+function renderAccount() {
+  $("#cloud").hidden = !FIREBASE.apiKey;   // hidden until Firebase is set up
+  $("#acctForm").hidden = !!acct;
+  $("#acctIn").hidden = !acct;
+  $("#acctTitle").textContent = acct ? "Hi, " + acct.name + "!" : "Save your progress";
+  $("#points").textContent = S.total + " pts";
 }
-function renderCloud() {
-  const linked = !!(cloud.token && cloud.gist);
-  $("#cloudSetup").hidden = linked;
-  $("#cloudLinked").hidden = !linked;
-  if (linked) $("#saveLink").value = saveLink();
-  if (linked && cloud.lastSync && !cloudBusy) setStatus("Saved online " + timeAgo(cloud.lastSync), "ok");
+function friendly(code) {
+  code = String(code || "");
+  if (code.startsWith("EMAIL_EXISTS")) return "That username is taken. Try another one, or sign in.";
+  if (/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(code)) return "Wrong username or password.";
+  if (code.startsWith("WEAK_PASSWORD")) return "The password needs at least 6 characters.";
+  if (code.startsWith("TOO_MANY_ATTEMPTS")) return "Too many tries. Wait a few minutes and try again.";
+  if (code.startsWith("USER_DISABLED")) return "This account was turned off.";
+  return "Something went wrong (" + code + "). Try again.";
 }
-function ghHeaders() {
-  const h = { "Accept": "application/vnd.github+json", "Content-Type": "application/json" };
-  if (cloud.token) h.Authorization = "Bearer " + cloud.token;
-  return h;
+async function authCall(path, body, base) {
+  const r = await fetch((base || AUTH + path) + "?key=" + FIREBASE.apiKey, {
+    method: "POST", headers: { "Content-Type": base ? "application/x-www-form-urlencoded" : "application/json" },
+    body: base ? body : JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(friendly(j.error && j.error.message));
+  return j;
 }
-function payload() {
-  return { files: { [GH_FILE]: { content: JSON.stringify({ app: "LevelUp Study", v: 1, state: S }, null, 1) } } };
+async function idToken() {
+  if (acct.exp && Date.now() < acct.exp - 60000) return acct.token;
+  const j = await authCall("", "grant_type=refresh_token&refresh_token=" + encodeURIComponent(acct.refresh),
+    "https://securetoken.googleapis.com/v1/token");
+  acct.token = j.id_token; acct.refresh = j.refresh_token;
+  acct.exp = Date.now() + Number(j.expires_in) * 1000;
+  acctPersist();
+  return acct.token;
 }
-async function ghError(r) {
-  if (r.status === 401) return "GitHub did not accept the key. Check it and connect again.";
-  if (r.status === 403) return "GitHub refused the save. Make sure the key has the “gist” box ticked.";
-  if (r.status === 404) return "This save was not found, or it belongs to another GitHub account.";
-  return "GitHub error " + r.status + ". Will try again.";
+function docUrl() {
+  return "https://firestore.googleapis.com/v1/projects/" + FIREBASE.projectId +
+    "/databases/(default)/documents/players/" + acct.uid;
+}
+async function cloudGet() {
+  const r = await fetch(docUrl(), { headers: { Authorization: "Bearer " + await idToken() }, cache: "no-store" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("Could not load your progress (error " + r.status + ").");
+  const d = await r.json();
+  return JSON.parse(d.fields.data.stringValue);
+}
+async function cloudPut() {
+  const body = { fields: { name: { stringValue: acct.name }, data: { stringValue: JSON.stringify(S) } } };
+  const r = await fetch(docUrl(), { method: "PATCH", headers: { Authorization: "Bearer " + await idToken(),
+    "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error("Could not save online (error " + r.status + ").");
+}
+function useState(remote) {
+  S = Object.assign(fresh(), remote);
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  show();
 }
 
 function cloudQueue() {
-  if (!cloud.token || !cloud.gist) return;
+  if (!acct) return;
   clearTimeout(cloudTimer);
-  cloudTimer = setTimeout(cloudPush, 2000);
+  cloudTimer = setTimeout(cloudPush, 1500);
 }
 async function cloudPush() {
-  if (!cloud.token || !cloud.gist) return;
+  if (!acct) return;
   if (cloudBusy) { cloudAgain = true; return; }
   cloudBusy = true;
-  setStatus("Saving online…");
+  setStatus("Saving…");
   try {
-    const r = await fetch(GH + "/" + cloud.gist, { method: "PATCH", headers: ghHeaders(), body: JSON.stringify(payload()) });
-    if (!r.ok) throw new Error(await ghError(r));
-    cloud.lastSync = Date.now(); cloudPersist();
-    cloudBusy = false;
-    renderCloud();
+    await cloudPut();
+    setStatus("All progress saved.", "ok");
   } catch (e) {
-    cloudBusy = false;
-    setStatus(e.message.startsWith("GitHub") || e.message.startsWith("This") ? e.message
-      : "No internet right now. Progress is safe on this device and will save online later.", "err");
+    setStatus(navigator.onLine === false || e instanceof TypeError
+      ? "No internet right now. Progress is safe on this device and will save when you're back online."
+      : e.message, "err");
     clearTimeout(cloudTimer);
     cloudTimer = setTimeout(cloudPush, 30000);
   }
+  cloudBusy = false;
   if (cloudAgain) { cloudAgain = false; cloudPush(); }
 }
 
-async function cloudConnect() {
-  const token = $("#ghToken").value.trim();
-  if (!token) { $("#ghToken").focus(); return; }
-  cloud.token = token;
-  setStatus("Connecting to GitHub…");
-  $("#ghConnect").disabled = true;
-  try {
-    const linked = gistFromHash() || cloud.gist;
-    if (linked) {
-      // Reuse the save from the link: check that this key can update it.
-      cloud.gist = linked;
-      const r = await fetch(GH + "/" + linked, { method: "PATCH", headers: ghHeaders(), body: JSON.stringify(payload()) });
-      if (!r.ok) throw new Error(await ghError(r));
-    } else {
-      const body = { description: "LevelUp Study progress", public: false, ...payload() };
-      const r = await fetch(GH, { method: "POST", headers: ghHeaders(), body: JSON.stringify(body) });
-      if (!r.ok) throw new Error(await ghError(r));
-      cloud.gist = (await r.json()).id;
-    }
-    cloud.lastSync = Date.now();
-    cloudPersist();
-    $("#ghToken").value = "";
-    history.replaceState(null, "", saveLink());
-    renderCloud();
-    setStatus("Connected! Progress now saves online automatically.", "ok");
-  } catch (e) {
-    cloud.token = null; cloudPersist();
-    setStatus(e.message.startsWith("GitHub") || e.message.startsWith("This") ? e.message
-      : "Could not reach GitHub. Check the internet connection and try again.", "err");
+async function enter(create) {
+  if (!FIREBASE.apiKey) { setStatus("Accounts are not switched on yet.", "err"); return; }
+  const name = $("#acctUser").value.trim();
+  const pass = $("#acctPass").value;
+  if (!/^[A-Za-z0-9._-]{3,20}$/.test(name)) {
+    setStatus("Usernames need 3 to 20 letters or numbers (no spaces).", "err"); $("#acctUser").focus(); return;
   }
-  $("#ghConnect").disabled = false;
+  if (pass.length < 6) { setStatus("The password needs at least 6 characters.", "err"); $("#acctPass").focus(); return; }
+  $("#signUpBtn").disabled = $("#signInBtn").disabled = true;
+  setStatus(create ? "Creating your account…" : "Signing in…");
+  try {
+    const j = await authCall(create ? "signUp" : "signInWithPassword",
+      { email: nameToEmail(name), password: pass, returnSecureToken: true });
+    acct = { name, uid: j.localId, token: j.idToken, refresh: j.refreshToken, exp: Date.now() + Number(j.expiresIn) * 1000 };
+    acctPersist();
+    $("#acctPass").value = "";
+    const remote = create ? null : await cloudGet();
+    if (remote) useState(remote);
+    else await cloudPut();          // new account keeps what is on this device
+    renderAccount();
+    setStatus(create ? "Account created! Your progress now saves online." : "Welcome back! Your progress is loaded.", "ok");
+  } catch (e) {
+    if (!acct || !acct.uid) acct = null;
+    setStatus(e instanceof TypeError ? "Could not connect. Check the internet and try again." : e.message, "err");
+  }
+  $("#signUpBtn").disabled = $("#signInBtn").disabled = false;
 }
 
-async function cloudLoadFromLink() {
-  const id = gistFromHash();
-  if (!id) return;
-  setStatus("Loading your saved progress…");
+async function refreshAccount() {
+  renderAccount();
+  if (!acct) return;
   try {
-    const r = await fetch(GH + "/" + id, { headers: { "Accept": "application/vnd.github+json" }, cache: "no-store" });
-    if (!r.ok) throw new Error(await ghError(r));
-    const g = await r.json();
-    const f = g.files && g.files[GH_FILE];
-    let text = f && f.content;
-    if (f && f.truncated && f.raw_url) text = await (await fetch(f.raw_url)).text();
-    const data = JSON.parse(text);
-    if (!data || !data.state || !Array.isArray(data.state.tasks)) throw new Error("This link does not hold LevelUp Study progress.");
-    const remote = data.state;
-    const sameSave = cloud.gist === id;
-    if (!sameSave || (remote.savedAt || 0) > (S.savedAt || 0)) {
-      S = Object.assign(fresh(), remote);
-      try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-      show();
-    }
-    if (!sameSave) { cloud.gist = id; cloudPersist(); }
-    if (cloud.token) { renderCloud(); setStatus("Progress loaded. Saving online is on.", "ok"); }
-    else setStatus("Progress loaded from your save link. To keep saving online from this device, connect GitHub below.", "ok");
+    const remote = await cloudGet();
+    if (remote && (remote.savedAt || 0) > (S.savedAt || 0)) useState(remote);
+    else if (!remote || (S.savedAt || 0) > (remote.savedAt || 0)) await cloudPut();
+    setStatus("All progress saved.", "ok");
   } catch (e) {
-    setStatus(e.message.startsWith("GitHub") || e.message.startsWith("This") ? e.message
-      : "Could not reach GitHub to load your progress. Showing what is on this device.", "err");
+    setStatus(e instanceof TypeError ? "Offline. Progress is saved on this device for now." : e.message, "err");
   }
 }
 
-$("#ghConnect").addEventListener("click", cloudConnect);
-$("#ghToken").addEventListener("keydown", e => { if (e.key === "Enter") cloudConnect(); });
+$("#signUpBtn").addEventListener("click", () => enter(true));
+$("#acctForm").addEventListener("submit", e => { e.preventDefault(); enter(false); });
 $("#saveNow").addEventListener("click", () => { clearTimeout(cloudTimer); cloudPush(); });
-$("#copyLink").addEventListener("click", async () => {
-  const input = $("#saveLink");
-  try { await navigator.clipboard.writeText(input.value); }
-  catch (e) { input.select(); document.execCommand("copy"); }
-  $("#copyLink").textContent = "Copied!";
-  setTimeout(() => { $("#copyLink").textContent = "Copy"; }, 1500);
+$("#signOutBtn").addEventListener("click", () => {
+  clearTimeout(cloudTimer);
+  acct = null; acctPersist();
+  S = fresh(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  show(); renderAccount();
+  setStatus("Signed out. Sign in again any time to get your progress back.");
 });
-$("#ghDisconnect").addEventListener("click", () => {
-  cloud = {}; cloudPersist();
-  history.replaceState(null, "", location.href.split("#")[0]);
-  renderCloud();
-  setStatus("Disconnected. Progress is saved on this device only.");
-});
-window.addEventListener("hashchange", cloudLoadFromLink);
-setInterval(renderCloud, 30000);
-
+window.addEventListener("online", () => { if (acct) cloudPush(); });
 $("#buddy").innerHTML = BUDDY_SVG;
 $("#endBuddy").innerHTML = BUDDY_SVG;
 setInterval(tick, 250);
 show();
-renderCloud();
-cloudLoadFromLink();
+refreshAccount();
 </script>
 </body>
 </html>
