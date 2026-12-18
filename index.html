@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LevelUp Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F3F6FF;--surface:#FFFFFF;--ink:#1E2A78;--muted:#5B6391;--line:#D9DFF5;
+  --sun:#FFC93C;--mint:#1FB57A;--coral:#E5484D;--track:#E4E8F8;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#11173F;--surface:#1A2257;--ink:#EEF1FF;--muted:#A8B0DA;--line:#2C3570;
+    --track:#2A3368;--mint:#3DDC97;--coral:#FF7A7E;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11173F;--surface:#1A2257;--ink:#EEF1FF;--muted:#A8B0DA;--line:#2C3570;
+  --track:#2A3368;--mint:#3DDC97;--coral:#FF7A7E;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.5 Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 18px 48px}
+h1,h2,.display{font-family:"Baloo 2",Nunito,system-ui,sans-serif;font-weight:800;line-height:1.15}
+h1{font-size:1.7rem;margin:0}
+h2{font-size:1.35rem;margin:28px 0 10px}
+p{margin:0 0 8px}
+.muted{color:var(--muted)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.points{background:var(--sun);color:#1E2A78;border-radius:999px;padding:4px 14px;font-weight:800;white-space:nowrap}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* Setup */
+.add-row{display:flex;gap:8px}
+.field{flex:1;min-width:0;border:2px solid var(--line);border-radius:12px;padding:11px 12px;
+  background:var(--surface);color:var(--ink);font:inherit}
+.field::placeholder{color:var(--muted)}
+.btn-add{border:0;border-radius:12px;padding:0 18px;background:var(--ink);color:var(--bg);font-weight:800}
+.task-list{list-style:none;margin:12px 0 0;padding:0;counter-reset:t}
+.task-list li{display:flex;align-items:center;gap:8px;margin-top:8px;counter-increment:t}
+.task-list li::before{content:counter(t);font-family:"Baloo 2",sans-serif;font-weight:800;
+  color:var(--muted);width:1.4em;text-align:right;flex:none}
+.task-list .field{padding:9px 12px}
+.btn-del{flex:none;width:42px;height:42px;border-radius:12px;border:2px solid var(--line);
+  background:transparent;color:var(--muted);font-size:1.3rem;line-height:1}
+.empty{margin-top:12px;padding:16px;border:2px dashed var(--line);border-radius:14px;color:var(--muted);text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;font-weight:700}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#customReward{margin-top:10px;width:100%}
+.summary{margin-top:28px;padding:16px;border-radius:16px;background:var(--surface);border:2px solid var(--line)}
+.summary .display{font-size:1.6rem}
+.btn-main{display:block;width:100%;margin-top:12px;border:0;border-radius:14px;padding:15px 18px;
+  background:var(--mint);color:#0B2A1E;font-weight:800;font-size:1.1rem}
+.btn-main:disabled{opacity:.45;cursor:not-allowed}
+.hint{margin-top:8px;font-size:.9rem;color:var(--muted);text-align:center}
+
+/* Session */
+.ring{position:relative;width:min(250px,68vw);margin:18px auto 6px}
+.ring > svg{display:block;width:100%;height:auto;transform:rotate(-90deg)}
+.ring > svg circle{fill:none;stroke-width:14}
+.ring .track{stroke:var(--track)}
+.ring .prog{stroke:var(--mint);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.ring.low .prog{stroke:var(--coral)}
+.ring .center{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.time{font-size:clamp(2.2rem,11vw,3.1rem)}
+.time.low{color:var(--coral)}
+.stats{display:flex;justify-content:center;gap:28px;text-align:center;margin-top:6px}
+.stats .display{font-size:1.5rem;display:block}
+.reward-note{margin-top:16px;padding:12px 14px;border-radius:14px;background:var(--sun);color:#1E2A78;font-weight:700;text-align:center}
+.task{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;
+  text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:14px}
+.box{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--muted);
+  display:grid;place-content:center;font-weight:800;color:transparent}
+.task[aria-pressed="true"]{border-color:var(--mint)}
+.task[aria-pressed="true"] .box{background:var(--mint);border-color:var(--mint);color:#fff}
+.task[aria-pressed="true"] .txt{text-decoration:line-through;color:var(--muted)}
+.plus{position:absolute;right:14px;top:10px;font-weight:800;color:var(--mint);pointer-events:none;
+  animation:rise .9s ease-out forwards}
+@keyframes rise{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-26px)}}
+.credit{margin-top:40px;text-align:center;font-size:.9rem;color:var(--muted)}
+.btn-quit{display:block;margin:26px auto 0;background:none;border:0;color:var(--muted);text-decoration:underline}
+
+/* Character */
+.ring .center .buddy{width:54%}
+.buddy svg{display:block;width:100%;height:auto;overflow:visible}
+.buddy .m{display:none}
+.buddy[data-mood="happy"] .m-happy,.buddy[data-mood="worried"] .m-worried,
+.buddy[data-mood="sad"] .m-sad,.buddy[data-mood="celebrate"] .m-celebrate{display:inline}
+.buddy[data-mood="happy"] svg{animation:bounce 1.4s ease-in-out infinite}
+.buddy[data-mood="celebrate"] svg{animation:bounce .7s ease-in-out infinite}
+.buddy[data-mood="sad"] svg{animation:shake .4s ease-in-out infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.clock{text-align:center}
+.say{text-align:center;font-weight:800;margin:2px 0 0;min-height:1.5em}
+.end-buddy{width:140px;margin:0 auto}
+
+.confirm{margin-top:22px;padding:16px;border-radius:14px;border:2px solid var(--coral);background:var(--surface);text-align:center;font-weight:700}
+.confirm-row{display:flex;gap:10px;margin-top:10px}
+.confirm-row button{flex:1;border-radius:12px;padding:12px;font-weight:800}
+.btn-keep{background:var(--mint);color:#0B2A1E;border:0}
+.btn-end{background:transparent;color:var(--coral);border:2px solid var(--coral)}
+
+/* End */
+.end{text-align:center;padding-top:30px}
+.end .big{font-size:4rem;line-height:1}
+.end h2{font-size:1.9rem;margin-top:12px}
+.prize{margin:20px auto;max-width:380px;padding:20px;border-radius:18px;background:var(--sun);color:#1E2A78}
+.prize .display{font-size:1.5rem;display:block}
+.pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+/* Cloud save (GitHub) */
+.cloud{margin-top:36px;padding:16px;border-radius:16px;background:var(--surface);border:2px solid var(--line)}
+.cloud h2{margin:0 0 4px;font-size:1.2rem}
+.cloud-status{font-weight:700}
+.cloud-status.ok{color:var(--mint)}
+.cloud-status.err{color:var(--coral)}
+.cloud .row{display:flex;gap:8px;margin-top:10px}
+.cloud .btn-sm{flex:none;border:0;border-radius:12px;padding:0 16px;background:var(--ink);color:var(--bg);font-weight:800;min-height:44px}
+.cloud .btn-ghost{background:transparent;color:var(--muted);border:2px solid var(--line)}
+.cloud ol{margin:8px 0 0;padding-left:1.3em;font-size:.95rem}
+.cloud a{color:inherit;font-weight:800}
+.cloud small{display:block;margin-top:8px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){
+  .plus,.pop{animation:none}
+  .ring .prog{transition:none}
+  .buddy svg{animation:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>LevelUp Study</h1>
+    <span class="points" id="points" aria-live="polite">0 pts</span>
+  </header>
+
+  <!-- 1. PLAN -->
+  <section id="setup">
+    <h2>What do you need to finish?</h2>
+    <div class="add-row">
+      <input class="field" id="newTask" type="text" maxlength="80" placeholder="e.g. Math homework page 42" aria-label="New task">
+      <button class="btn-add" id="addBtn">Add</button>
+    </div>
+    <ul class="task-list" id="taskList"></ul>
+    <p class="empty" id="emptyMsg">Add your first task to get started. Each task gets 10 minutes and is worth 10 points.</p>
+
+    <h2>Your reward for finishing everything</h2>
+    <div class="chips" id="chips"></div>
+    <input class="field" id="customReward" type="text" maxlength="60" placeholder="Type your own reward" aria-label="Custom reward" hidden>
+
+    <div class="summary">
+      <span class="display" id="sumTime">0 minutes</span>
+      <p class="muted" id="sumText">Add tasks to see your session time.</p>
+      <button class="btn-main" id="startBtn" disabled>Start session</button>
+      <p class="hint" id="startHint">Add at least one task and pick a reward.</p>
+    </div>
+  </section>
+
+  <!-- 2. SESSION -->
+  <section id="session" hidden>
+    <div class="ring" id="ring">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="track" cx="100" cy="100" r="88"></circle>
+        <circle class="prog" id="prog" cx="100" cy="100" r="88"></circle>
+      </svg>
+      <div class="center"><div class="buddy" id="buddy" data-mood="happy"></div></div>
+    </div>
+    <div class="clock">
+      <span class="display time" id="time" role="timer">0:00</span>
+      <span class="muted">left</span>
+    </div>
+    <p class="say" id="buddySay" aria-live="polite"></p>
+    <div class="stats">
+      <div><span class="display" id="doneCount">0 / 0</span><span class="muted">tasks done</span></div>
+      <div><span class="display" id="earned">0</span><span class="muted">points earned</span></div>
+    </div>
+    <p class="reward-note" id="rewardNote"></p>
+    <div id="sessionTasks"></div>
+    <button class="btn-quit" id="quitBtn">End session early</button>
+    <div class="confirm" id="confirmBox" hidden>
+      <p>End this session now? Your reward will stay locked.</p>
+      <div class="confirm-row">
+        <button class="btn-keep" id="keepBtn">Keep going</button>
+        <button class="btn-end" id="endNowBtn">End session</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. RESULT -->
+  <section id="end" class="end" hidden>
+    <div class="buddy end-buddy" id="endBuddy" data-mood="celebrate"></div>
+    <h2 id="endTitle"></h2>
+    <p class="muted" id="endText"></p>
+    <div class="prize pop" id="prize" hidden>
+      <span>Reward unlocked</span>
+      <span class="display" id="prizeText"></span>
+    </div>
+    <button class="btn-main" id="againBtn">Plan a new session</button>
+  </section>
+  <!-- CLOUD SAVE (GitHub) -->
+  <section class="cloud" id="cloud">
+    <h2>Save progress online</h2>
+    <p class="cloud-status" id="cloudStatus" aria-live="polite">Progress is saved on this device only.</p>
+
+    <div id="cloudSetup">
+      <p class="muted">Keep your points and tasks safe in a private GitHub save, and open them on any phone or computer with one link. A parent can set this up once:</p>
+      <ol>
+        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=LevelUp%20Study" target="_blank" rel="noopener">Create a GitHub key</a> (tick only “gist”, set “No expiration”, press Generate).</li>
+        <li>Paste the key below and press Connect.</li>
+      </ol>
+      <div class="row">
+        <input class="field" id="ghToken" type="password" autocomplete="off" placeholder="Paste GitHub key (ghp_…)" aria-label="GitHub key">
+        <button class="btn-sm" id="ghConnect">Connect</button>
+      </div>
+      <small>The key stays on this device. It is never put in the save link.</small>
+    </div>
+
+    <div id="cloudLinked" hidden>
+      <p class="muted">Open this link on any device to load your progress:</p>
+      <div class="row">
+        <input class="field" id="saveLink" type="text" readonly aria-label="Save link">
+        <button class="btn-sm" id="copyLink">Copy</button>
+      </div>
+      <div class="row">
+        <button class="btn-sm" id="saveNow">Save now</button>
+        <button class="btn-sm btn-ghost" id="ghDisconnect">Disconnect this device</button>
+      </div>
+      <small id="cloudNote">Progress saves automatically after every change.</small>
+    </div>
+  </section>
+  <footer class="credit">Created by Omar Islam</footer>
+</main>
+
+<script>
+const KEY = "focusBuddy.v1";
+const MIN_PER_TASK = 10;
+const POINTS_PER_TASK = 10;
+const REWARDS = ["30 min of gaming", "Watch an episode", "Play outside", "Hang out with friends"];
+const C = 2 * Math.PI * 88;
+
+const $ = s => document.querySelector(s);
+
+const INK = "#1E2A78";
+const BUDDY_SVG = `<svg viewBox="0 0 120 120" aria-hidden="true">
+  <line x1="60" y1="22" x2="60" y2="13" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+  <path d="M60 1 l3 6 6.5 1 -4.8 4.5 1.2 6.5 -5.9 -3.2 -5.9 3.2 1.2 -6.5 -4.8 -4.5 6.5 -1z" fill="#FFC93C" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+  <ellipse cx="45" cy="110" rx="10" ry="5" fill="${INK}"/>
+  <ellipse cx="75" cy="110" rx="10" ry="5" fill="${INK}"/>
+  <circle cx="60" cy="66" r="44" fill="#FFC93C" stroke="${INK}" stroke-width="4"/>
+  <g class="m m-happy">
+    <path d="M38 60 q8 -10 16 0 M66 60 q8 -10 16 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M44 74 q16 18 32 0z" fill="${INK}"/>
+    <ellipse cx="34" cy="72" rx="6" ry="4" fill="#FF8FA3" opacity=".8"/>
+    <ellipse cx="86" cy="72" rx="6" ry="4" fill="#FF8FA3" opacity=".8"/>
+  </g>
+  <g class="m m-worried">
+    <path d="M37 50 L52 46 M68 46 L83 50" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="46" cy="61" r="5" fill="${INK}"/><circle cx="74" cy="61" r="5" fill="${INK}"/>
+    <path d="M45 82 q5 -5 10 0 t10 0 t10 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M95 36 q6 9 0 12 q-6 -3 0 -12z" fill="#7CC4FF" stroke="${INK}" stroke-width="1.5"/>
+  </g>
+  <g class="m m-sad">
+    <path d="M36 53 L52 43 M68 43 L84 53" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="46" cy="61" r="5.5" fill="${INK}"/><circle cx="74" cy="61" r="5.5" fill="${INK}"/>
+    <circle cx="48" cy="59" r="1.6" fill="#fff"/><circle cx="76" cy="59" r="1.6" fill="#fff"/>
+    <path d="M44 70 q4 8 0 11 q-4 -3 0 -11z" fill="#7CC4FF"/>
+    <path d="M46 88 q14 -14 28 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M95 36 q6 9 0 12 q-6 -3 0 -12z" fill="#7CC4FF" stroke="${INK}" stroke-width="1.5"/>
+  </g>
+  <g class="m m-celebrate">
+    <path d="M38 58 q8 -10 16 0 M66 58 q8 -10 16 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M40 70 q20 26 40 0z" fill="${INK}"/>
+    <ellipse cx="33" cy="72" rx="6" ry="4" fill="#FF8FA3" opacity=".8"/>
+    <ellipse cx="87" cy="72" rx="6" ry="4" fill="#FF8FA3" opacity=".8"/>
+    <rect x="6" y="28" width="7" height="7" fill="#1FB57A" transform="rotate(20 9 31)"/>
+    <rect x="104" y="22" width="7" height="7" fill="#E5484D" transform="rotate(-15 107 25)"/>
+    <circle cx="10" cy="90" r="3.5" fill="#7CC4FF"/>
+    <circle cx="110" cy="84" r="3.5" fill="#1FB57A"/>
+  </g>
+</svg>`;
+const SAYS = {
+  happy: "Let's go! You've got this!",
+  worried: "Half the time is gone. Keep moving!",
+  sad: "Last minute! Hurry up!"
+};
+function setMood(el, mood) { if (el.dataset.mood !== mood) el.dataset.mood = mood; }
+
+function fresh() {
+  return { tasks: [], reward: "", customOn: false, total: 0, phase: "setup",
+           endAt: null, duration: 0, result: null, earned: 0 };
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const o = JSON.parse(raw);
+      if (o && Array.isArray(o.tasks)) return Object.assign(fresh(), o);
+    }
+  } catch (e) {}
+  return fresh();
+}
+function save() {
+  S.savedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  cloudQueue();
+}
+
+let S = load();
+
+/* ---------- Views ---------- */
+function show() {
+  $("#setup").hidden = S.phase !== "setup";
+  $("#session").hidden = S.phase !== "session";
+  $("#end").hidden = S.phase !== "end";
+  $("#points").textContent = S.total + " pts";
+  if (S.phase === "setup") renderSetup();
+  if (S.phase === "session") { renderSession(); tick(); }
+  if (S.phase === "end") renderEnd();
+}
+
+/* ---------- Plan screen ---------- */
+function renderSetup() {
+  const list = $("#taskList");
+  list.innerHTML = "";
+  S.tasks.forEach((t, i) => {
+    const li = document.createElement("li");
+    const input = document.createElement("input");
+    input.className = "field";
+    input.type = "text";
+    input.maxLength = 80;
+    input.value = t.text;
+    input.setAttribute("aria-label", "Task " + (i + 1));
+    input.addEventListener("input", () => { t.text = input.value; save(); updateSummary(); });
+    const del = document.createElement("button");
+    del.className = "btn-del";
+    del.textContent = "×";
+    del.setAttribute("aria-label", "Delete task " + (i + 1));
+    del.addEventListener("click", () => { S.tasks.splice(i, 1); save(); renderSetup(); });
+    li.append(input, del);
+    list.append(li);
+  });
+  $("#emptyMsg").hidden = S.tasks.length > 0;
+
+  const chips = $("#chips");
+  chips.innerHTML = "";
+  [...REWARDS, "Something else"].forEach(r => {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.textContent = r;
+    const isOther = r === "Something else";
+    b.setAttribute("aria-pressed", isOther ? String(S.customOn) : String(!S.customOn && S.reward === r));
+    b.addEventListener("click", () => {
+      if (isOther) { S.customOn = true; S.reward = $("#customReward").value.trim(); }
+      else { S.customOn = false; S.reward = r; }
+      save(); renderSetup();
+      if (isOther) $("#customReward").focus();
+    });
+    chips.append(b);
+  });
+  const custom = $("#customReward");
+  custom.hidden = !S.customOn;
+  if (S.customOn && document.activeElement !== custom) custom.value = S.reward;
+  updateSummary();
+}
+
+function validTasks() { return S.tasks.filter(t => t.text.trim()); }
+
+function updateSummary() {
+  const n = validTasks().length;
+  const mins = n * MIN_PER_TASK;
+  $("#sumTime").textContent = mins + " minutes";
+  $("#sumText").textContent = n
+    ? `${n} task${n > 1 ? "s" : ""} × ${MIN_PER_TASK} min. Finish all of them in time to unlock your reward.`
+    : "Add tasks to see your session time.";
+  const ok = n > 0 && S.reward.trim();
+  $("#startBtn").disabled = !ok;
+  $("#startBtn").textContent = n ? `Start ${mins}-minute session` : "Start session";
+  $("#startHint").textContent = !n ? "Add at least one task to start."
+    : !S.reward.trim() ? "Pick a reward to start." : "The timer keeps running even if you leave this page.";
+}
+
+function addTask() {
+  const input = $("#newTask");
+  const v = input.value.trim();
+  if (!v) return;
+  S.tasks.push({ id: Date.now() + Math.random(), text: v, done: false });
+  input.value = "";
+  save(); renderSetup(); input.focus();
+}
+
+function startSession() {
+  S.tasks = validTasks().map(t => ({ ...t, text: t.text.trim(), done: false }));
+  if (!S.tasks.length || !S.reward.trim()) return;
+  S.duration = S.tasks.length * MIN_PER_TASK * 60000;
+  S.endAt = Date.now() + S.duration;
+  S.earned = 0;
+  S.result = null;
+  S.phase = "session";
+  save(); show();
+}
+
+/* ---------- Session screen ---------- */
+function renderSession() {
+  const box = $("#sessionTasks");
+  box.innerHTML = "";
+  S.tasks.forEach(t => {
+    const b = document.createElement("button");
+    b.className = "task";
+    b.setAttribute("aria-pressed", String(t.done));
+    const mark = document.createElement("span");
+    mark.className = "box";
+    mark.textContent = "✓";
+    const txt = document.createElement("span");
+    txt.className = "txt";
+    txt.textContent = t.text;
+    b.append(mark, txt);
+    b.addEventListener("click", () => toggle(t));
+    box.append(b);
+  });
+  const done = S.tasks.filter(t => t.done).length;
+  $("#doneCount").textContent = `${done} / ${S.tasks.length}`;
+  $("#earned").textContent = S.earned;
+  $("#rewardNote").textContent = `Finish all ${S.tasks.length} to unlock: ${S.reward}`;
+  $("#points").textContent = S.total + " pts";
+}
+
+function toggle(t) {
+  t.done = !t.done;
+  const delta = t.done ? POINTS_PER_TASK : -POINTS_PER_TASK;
+  S.total = Math.max(0, S.total + delta);
+  S.earned += delta;
+  save();
+  renderSession();
+  if (t.done) {
+    const idx = S.tasks.indexOf(t);
+    const btn = $("#sessionTasks").children[idx];
+    const plus = document.createElement("span");
+    plus.className = "plus";
+    plus.textContent = "+" + POINTS_PER_TASK;
+    btn.append(plus);
+  }
+  if (S.tasks.every(x => x.done)) setTimeout(() => finish("success"), 500);
+}
+
+function fmt(ms) {
+  const s = Math.ceil(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const pad = x => String(x).padStart(2, "0");
+  return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+
+function tick() {
+  if (S.phase !== "session") return;
+  const rem = Math.max(0, S.endAt - Date.now());
+  $("#time").textContent = fmt(rem);
+  const prog = $("#prog");
+  prog.style.strokeDasharray = C;
+  prog.style.strokeDashoffset = C * (1 - rem / S.duration);
+  $("#ring").classList.toggle("low", rem < 5 * 60000);
+  $("#time").classList.toggle("low", rem < 5 * 60000);
+  const mood = rem <= 60000 ? "sad" : rem <= S.duration / 2 ? "worried" : "happy";
+  setMood($("#buddy"), mood);
+  if ($("#buddySay").textContent !== SAYS[mood]) $("#buddySay").textContent = SAYS[mood];
+  if (rem === 0) finish("timeout");
+}
+
+function finish(result) {
+  if (S.phase !== "session") return;
+  S.result = result;
+  S.phase = "end";
+  save(); show();
+}
+
+/* ---------- Result screen ---------- */
+function renderEnd() {
+  const done = S.tasks.filter(t => t.done).length;
+  const n = S.tasks.length;
+  const win = S.result === "success";
+  setMood($("#endBuddy"), win ? "celebrate" : "sad");
+  $("#endTitle").textContent = win ? `All ${n} tasks done!`
+    : S.result === "timeout" ? "Time's up" : "Session ended early";
+  $("#endText").textContent = win
+    ? `You earned ${S.earned} points this session.`
+    : `You finished ${done} of ${n} tasks and earned ${S.earned} points. Your reward stays locked this time. Unfinished tasks will move to your next plan.`;
+  $("#prize").hidden = !win;
+  $("#prizeText").textContent = S.reward;
+}
+
+function newPlan() {
+  S.tasks = S.tasks.filter(t => !t.done).map(t => ({ ...t, done: false }));
+  S.phase = "setup";
+  S.endAt = null;
+  S.result = null;
+  save(); show();
+}
+
+/* ---------- Wiring ---------- */
+$("#addBtn").addEventListener("click", addTask);
+$("#newTask").addEventListener("keydown", e => { if (e.key === "Enter") addTask(); });
+$("#customReward").addEventListener("input", e => { S.reward = e.target.value; save(); updateSummary(); });
+$("#startBtn").addEventListener("click", startSession);
+$("#quitBtn").addEventListener("click", () => {
+  $("#quitBtn").hidden = true;
+  $("#confirmBox").hidden = false;
+  $("#keepBtn").focus();
+});
+function closeConfirm() { $("#confirmBox").hidden = true; $("#quitBtn").hidden = false; }
+$("#keepBtn").addEventListener("click", closeConfirm);
+$("#endNowBtn").addEventListener("click", () => { closeConfirm(); finish("quit"); });
+$("#againBtn").addEventListener("click", newPlan);
+
+/* ---------- Cloud save via GitHub Gist ---------- */
+const GH = "https://api.github.com/gists";
+const GH_FILE = "levelup-study-progress.json";
+const CLOUD_KEY = "focusBuddy.cloud";
+let cloud = (() => { try { return JSON.parse(localStorage.getItem(CLOUD_KEY)) || {}; } catch (e) { return {}; } })();
+let cloudTimer = null, cloudBusy = false, cloudAgain = false;
+
+function cloudPersist() { try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud)); } catch (e) {} }
+function gistFromHash() {
+  const m = location.hash.match(/(?:^#|&)save=([0-9a-f]{20,40})/i);
+  return m ? m[1] : null;
+}
+function saveLink() {
+  return location.href.split("#")[0] + "#save=" + cloud.gist;
+}
+function setStatus(text, kind) {
+  const el = $("#cloudStatus");
+  el.textContent = text;
+  el.className = "cloud-status" + (kind ? " " + kind : "");
+}
+function timeAgo(t) {
+  const s = Math.round((Date.now() - t) / 1000);
+  if (s < 10) return "just now";
+  if (s < 60) return s + " seconds ago";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  return new Date(t).toLocaleString();
+}
+function renderCloud() {
+  const linked = !!(cloud.token && cloud.gist);
+  $("#cloudSetup").hidden = linked;
+  $("#cloudLinked").hidden = !linked;
+  if (linked) $("#saveLink").value = saveLink();
+  if (linked && cloud.lastSync && !cloudBusy) setStatus("Saved online " + timeAgo(cloud.lastSync), "ok");
+}
+function ghHeaders() {
+  const h = { "Accept": "application/vnd.github+json", "Content-Type": "application/json" };
+  if (cloud.token) h.Authorization = "Bearer " + cloud.token;
+  return h;
+}
+function payload() {
+  return { files: { [GH_FILE]: { content: JSON.stringify({ app: "LevelUp Study", v: 1, state: S }, null, 1) } } };
+}
+async function ghError(r) {
+  if (r.status === 401) return "GitHub did not accept the key. Check it and connect again.";
+  if (r.status === 403) return "GitHub refused the save. Make sure the key has the “gist” box ticked.";
+  if (r.status === 404) return "This save was not found, or it belongs to another GitHub account.";
+  return "GitHub error " + r.status + ". Will try again.";
+}
+
+function cloudQueue() {
+  if (!cloud.token || !cloud.gist) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(cloudPush, 2000);
+}
+async function cloudPush() {
+  if (!cloud.token || !cloud.gist) return;
+  if (cloudBusy) { cloudAgain = true; return; }
+  cloudBusy = true;
+  setStatus("Saving online…");
+  try {
+    const r = await fetch(GH + "/" + cloud.gist, { method: "PATCH", headers: ghHeaders(), body: JSON.stringify(payload()) });
+    if (!r.ok) throw new Error(await ghError(r));
+    cloud.lastSync = Date.now(); cloudPersist();
+    cloudBusy = false;
+    renderCloud();
+  } catch (e) {
+    cloudBusy = false;
+    setStatus(e.message.startsWith("GitHub") || e.message.startsWith("This") ? e.message
+      : "No internet right now. Progress is safe on this device and will save online later.", "err");
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(cloudPush, 30000);
+  }
+  if (cloudAgain) { cloudAgain = false; cloudPush(); }
+}
+
+async function cloudConnect() {
+  const token = $("#ghToken").value.trim();
+  if (!token) { $("#ghToken").focus(); return; }
+  cloud.token = token;
+  setStatus("Connecting to GitHub…");
+  $("#ghConnect").disabled = true;
+  try {
+    const linked = gistFromHash() || cloud.gist;
+    if (linked) {
+      // Reuse the save from the link: check that this key can update it.
+      cloud.gist = linked;
+      const r = await fetch(GH + "/" + linked, { method: "PATCH", headers: ghHeaders(), body: JSON.stringify(payload()) });
+      if (!r.ok) throw new Error(await ghError(r));
+    } else {
+      const body = { description: "LevelUp Study progress", public: false, ...payload() };
+      const r = await fetch(GH, { method: "POST", headers: ghHeaders(), body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(await ghError(r));
+      cloud.gist = (await r.json()).id;
+    }
+    cloud.lastSync = Date.now();
+    cloudPersist();
+    $("#ghToken").value = "";
+    history.replaceState(null, "", saveLink());
+    renderCloud();
+    setStatus("Connected! Progress now saves online automatically.", "ok");
+  } catch (e) {
+    cloud.token = null; cloudPersist();
+    setStatus(e.message.startsWith("GitHub") || e.message.startsWith("This") ? e.message
+      : "Could not reach GitHub. Check the internet connection and try again.", "err");
+  }
+  $("#ghConnect").disabled = false;
+}
+
+async function cloudLoadFromLink() {
+  const id = gistFromHash();
+  if (!id) return;
+  setStatus("Loading your saved progress…");
+  try {
+    const r = await fetch(GH + "/" + id, { headers: { "Accept": "application/vnd.github+json" }, cache: "no-store" });
+    if (!r.ok) throw new Error(await ghError(r));
+    const g = await r.json();
+    const f = g.files && g.files[GH_FILE];
+    let text = f && f.content;
+    if (f && f.truncated && f.raw_url) text = await (await fetch(f.raw_url)).text();
+    const data = JSON.parse(text);
+    if (!data || !data.state || !Array.isArray(data.state.tasks)) throw new Error("This link does not hold LevelUp Study progress.");
+    const remote = data.state;
+    const sameSave = cloud.gist === id;
+    if (!sameSave || (remote.savedAt || 0) > (S.savedAt || 0)) {
+      S = Object.assign(fresh(), remote);
+      try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+      show();
+    }
+    if (!sameSave) { cloud.gist = id; cloudPersist(); }
+    if (cloud.token) { renderCloud(); setStatus("Progress loaded. Saving online is on.", "ok"); }
+    else setStatus("Progress loaded from your save link. To keep saving online from this device, connect GitHub below.", "ok");
+  } catch (e) {
+    setStatus(e.message.startsWith("GitHub") || e.message.startsWith("This") ? e.message
+      : "Could not reach GitHub to load your progress. Showing what is on this device.", "err");
+  }
+}
+
+$("#ghConnect").addEventListener("click", cloudConnect);
+$("#ghToken").addEventListener("keydown", e => { if (e.key === "Enter") cloudConnect(); });
+$("#saveNow").addEventListener("click", () => { clearTimeout(cloudTimer); cloudPush(); });
+$("#copyLink").addEventListener("click", async () => {
+  const input = $("#saveLink");
+  try { await navigator.clipboard.writeText(input.value); }
+  catch (e) { input.select(); document.execCommand("copy"); }
+  $("#copyLink").textContent = "Copied!";
+  setTimeout(() => { $("#copyLink").textContent = "Copy"; }, 1500);
+});
+$("#ghDisconnect").addEventListener("click", () => {
+  cloud = {}; cloudPersist();
+  history.replaceState(null, "", location.href.split("#")[0]);
+  renderCloud();
+  setStatus("Disconnected. Progress is saved on this device only.");
+});
+window.addEventListener("hashchange", cloudLoadFromLink);
+setInterval(renderCloud, 30000);
+
+$("#buddy").innerHTML = BUDDY_SVG;
+$("#endBuddy").innerHTML = BUDDY_SVG;
+setInterval(tick, 250);
+show();
+renderCloud();
+cloudLoadFromLink();
+</script>
+</body>
+</html>
