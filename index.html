@@ -516,7 +516,7 @@ $("#againBtn").addEventListener("click", newPlan);
 
 /* ---------- Accounts: username + password (Firebase, via its web API) ---------- */
 // Fill these two values from the Firebase project (Project settings > General).
-const FIREBASE = { apiKey: "", projectId: "" };
+const FIREBASE = { apiKey: "AIzaSyC8zJsU8PQSWXowXwWrc6s4dwvXaf2Z_nU", projectId: "levelup-study-aded6" };
 const ACCT_KEY = "focusBuddy.account";
 const AUTH = "https://identitytoolkit.googleapis.com/v1/accounts:";
 let acct = (() => { try { return JSON.parse(localStorage.getItem(ACCT_KEY)) || null; } catch (e) { return null; } })();
